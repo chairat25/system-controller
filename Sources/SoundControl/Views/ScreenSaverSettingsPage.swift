@@ -56,9 +56,32 @@ struct ScreenSaverSettingsPage: View {
                     Footnote(problem, tone: Theme.warning)
                 }
             }
+            PopoverSection(L("Tap to Lock")) { tapLockControls }
             if settings.showsSessions, !model.sessions.board.sessions.isEmpty {
                 PopoverSection(L("Pinned Sessions")) { pins }
             }
+        }
+    }
+
+    @ViewBuilder
+    private var tapLockControls: some View {
+        let tapLock = model.appSettings.tapLock
+        SettingToggle(title: "Lock by tapping the trackpad", systemImage: "hand.tap",
+                      isOn: tapLock.isEnabled,
+                      onChange: { value in model.updateAppSettings { $0.withTapLock($0.tapLock.withEnabled(value)) } })
+        Stepper(value: Binding(
+            get: { tapLock.tapCount },
+            set: { value in model.updateAppSettings { $0.withTapLock($0.tapLock.withTapCount(value)) } }),
+                in: TapLockSettings.countRange) {
+            SettingRow("Taps needed", systemImage: "number") {
+                Text(verbatim: "\(tapLock.tapCount)").monospacedDigit()
+            }
+        }
+        .disabled(!tapLock.isEnabled)
+        Footnote("Tap lightly and quickly on one spot. The screen cracks from there, then locks.")
+        Footnote("With Tap to click on, each tap also clicks what is under the pointer, so clicking one spot repeatedly can lock too.")
+        if let problem = model.tapLock.problem {
+            Footnote(problem, tone: Theme.warning)
         }
     }
 

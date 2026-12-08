@@ -41,6 +41,7 @@ final class AppModel {
     /// True while the popup shows the app settings instead of a tab.
     var isShowingAppSettings = false
     let keyboardLock = KeyboardLockController()
+    let tapLock = TapLockController()
     let sessions = ClaudeSessionMonitor()
     let terminalPermissions = TerminalPermissions()
     let updater = AutoUpdater()
@@ -108,6 +109,9 @@ final class AppModel {
                     self?.screenSaverChanged(isOn: false)
                     self?.updater.notifyUnlocked()
                 }
+                self.tapLock.start(settings: self.appSettings.tapLock,
+                                   isLocked: { [weak self] in self?.keyboardLock.isLocked ?? false },
+                                   lock: { [weak self] in self?.lockForOwner() })
                 self.updater.start(
                     isAutoUpdateEnabled: { [weak self] in self?.appSettings.autoUpdateEnabled ?? false },
                     isLocked: { [weak self] in self?.keyboardLock.isLocked ?? false }
@@ -512,6 +516,7 @@ final class AppModel {
         if shortcutChanged { registerPopupShortcut() }
         if styleChanged { lanSync.mascotStyleChanged() }
         if savingChanged { resources.preferenceChanged() }
+        tapLock.apply(next.tapLock)
         do {
             try AppSettingsStore.save(next)
         } catch {
@@ -659,6 +664,13 @@ final class AppModel {
             let parts = side.split(separator: ":").map(String.init)
             if parts.count == 3 { lanSync.update { $0.withSide(PeerSide(rawValue: parts[2]), for: parts[1]) } }
         case "relief": malloc_zone_pressure_relief(nil, 0)
+        case "tap-lock-on": updateAppSettings { $0.withTapLock($0.tapLock.withEnabled(true)) }
+        case "tap-lock-off": updateAppSettings { $0.withTapLock($0.tapLock.withEnabled(false)) }
+        case "crack":
+            // Draws and plays the cracks without locking.
+            UISnapshot.writeImage(of: CrackOverlay.layer(size: CGSize(width: 1512, height: 982), x: 0.25, y: 0.75,
+                                                         seed: 7, scale: 1, isAnimated: false), named: "crack.png")
+            tapLock.preview(x: 0.25, y: 0.75)
         case "main": showMainWindow()
         case "main-close": MainWindowController.shared.close()
         case "dump": UISnapshot.write(lanSync.debugSummary.joined(separator: "\n"), named: "state.txt")

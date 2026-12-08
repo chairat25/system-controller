@@ -45,15 +45,20 @@ public struct AppSettings: Codable, Sendable, Equatable {
     /// Whether the app runs lighter when the Mac is hot, short of memory or busy.
     public let resourceSaving: ResourceSaving
 
+    /// Lock by tapping the trackpad.
+    public let tapLock: TapLockSettings
+
     public init(popupShortcut: KeyShortcut?, autoUpdateEnabled: Bool = false,
                 throwFrameRate: ThrowFrameRate = .default, language: AppLanguage = .default,
-                mascotStyle: MascotStyle = .default, resourceSaving: ResourceSaving = .default) {
+                mascotStyle: MascotStyle = .default, resourceSaving: ResourceSaving = .default,
+                tapLock: TapLockSettings = .default) {
         self.popupShortcut = popupShortcut
         self.autoUpdateEnabled = autoUpdateEnabled
         self.throwFrameRate = throwFrameRate
         self.language = language
         self.mascotStyle = mascotStyle
         self.resourceSaving = resourceSaving
+        self.tapLock = tapLock
     }
 
     /// An unusable shortcut is dropped instead of failing the whole file.
@@ -63,13 +68,19 @@ public struct AppSettings: Codable, Sendable, Equatable {
             scale: (try? container.decodeIfPresent(Double.self, forKey: .mascotScale)) ?? MascotStyle.default.scale,
             count: (try? container.decodeIfPresent(Int.self, forKey: .mascotCount)) ?? MascotStyle.default.count,
             hue: (try? container.decodeIfPresent(Double.self, forKey: .mascotHue)) ?? MascotStyle.default.hue)
+        let tapLock = TapLockSettings(
+            isEnabled: (try? container.decodeIfPresent(Bool.self, forKey: .tapLockEnabled))
+                ?? TapLockSettings.default.isEnabled,
+            tapCount: (try? container.decodeIfPresent(Int.self, forKey: .tapLockCount))
+                ?? TapLockSettings.default.tapCount)
         self.init(
             popupShortcut: try? container.decodeIfPresent(KeyShortcut.self, forKey: .popupShortcut),
             autoUpdateEnabled: (try? container.decodeIfPresent(Bool.self, forKey: .autoUpdateEnabled)) ?? false,
             throwFrameRate: (try? container.decodeIfPresent(ThrowFrameRate.self, forKey: .throwFrameRate)) ?? .default,
             language: (try? container.decodeIfPresent(AppLanguage.self, forKey: .language)) ?? .default,
             mascotStyle: style,
-            resourceSaving: (try? container.decodeIfPresent(ResourceSaving.self, forKey: .resourceSaving)) ?? .default)
+            resourceSaving: (try? container.decodeIfPresent(ResourceSaving.self, forKey: .resourceSaving)) ?? .default,
+            tapLock: tapLock)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -82,37 +93,50 @@ public struct AppSettings: Codable, Sendable, Equatable {
         try container.encode(mascotStyle.count, forKey: .mascotCount)
         try container.encode(mascotStyle.hue, forKey: .mascotHue)
         try container.encode(resourceSaving, forKey: .resourceSaving)
+        try container.encode(tapLock.isEnabled, forKey: .tapLockEnabled)
+        try container.encode(tapLock.tapCount, forKey: .tapLockCount)
     }
 
     public func withPopupShortcut(_ value: KeyShortcut?) -> Self {
         Self(popupShortcut: value, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: throwFrameRate,
-             language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving)
+             language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving,
+             tapLock: tapLock)
     }
 
     public func withAutoUpdate(_ value: Bool) -> Self {
         guard value != autoUpdateEnabled else { return self }
         return Self(popupShortcut: popupShortcut, autoUpdateEnabled: value, throwFrameRate: throwFrameRate,
-                    language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving)
+                    language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving,
+             tapLock: tapLock)
     }
 
     public func withThrowFrameRate(_ value: ThrowFrameRate) -> Self {
         Self(popupShortcut: popupShortcut, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: value,
-             language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving)
+             language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving,
+             tapLock: tapLock)
     }
 
     public func withLanguage(_ value: AppLanguage) -> Self {
         Self(popupShortcut: popupShortcut, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: throwFrameRate,
-             language: value, mascotStyle: mascotStyle, resourceSaving: resourceSaving)
+             language: value, mascotStyle: mascotStyle, resourceSaving: resourceSaving,
+             tapLock: tapLock)
     }
 
     public func withMascotStyle(_ value: MascotStyle) -> Self {
         Self(popupShortcut: popupShortcut, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: throwFrameRate,
-             language: language, mascotStyle: value, resourceSaving: resourceSaving)
+             language: language, mascotStyle: value, resourceSaving: resourceSaving,
+             tapLock: tapLock)
     }
 
     public func withResourceSaving(_ value: ResourceSaving) -> Self {
         Self(popupShortcut: popupShortcut, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: throwFrameRate,
-             language: language, mascotStyle: mascotStyle, resourceSaving: value)
+             language: language, mascotStyle: mascotStyle, resourceSaving: value,
+             tapLock: tapLock)
+    }
+
+    public func withTapLock(_ value: TapLockSettings) -> Self {
+        Self(popupShortcut: popupShortcut, autoUpdateEnabled: autoUpdateEnabled, throwFrameRate: throwFrameRate,
+             language: language, mascotStyle: mascotStyle, resourceSaving: resourceSaving, tapLock: value)
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -124,5 +148,7 @@ public struct AppSettings: Codable, Sendable, Equatable {
         case mascotCount
         case mascotHue
         case resourceSaving
+        case tapLockEnabled
+        case tapLockCount
     }
 }
