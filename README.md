@@ -110,6 +110,8 @@ scripts/build-app.sh --universal --dmg   # แบบ release: Apple Silicon + In
 
 ไม่ใช่ระบบกันเครื่องแบบ lock screen ของ macOS: force quit แอป (Cmd+Opt+Esc) ยังปิด overlay ได้ ถ้าต้องกันจริงใช้ Lock Screen (Control+Command+Q)
 
+**แตะเพื่อล็อก** (⚙️ settings ของ tab → **Tap to Lock**, ปิดเป็นค่าเริ่มต้น): แตะ trackpad เบา ๆ เร็ว ๆ ที่จุดเดิมครบจำนวนที่ตั้ง (3–8 ครั้ง) หน้าจอบนจอที่ pointer อยู่จะแตกลามจากตำแหน่งที่แตะ แล้วล็อกแบบเดียวกับ Screen Saver. ต้องให้สิทธิ์ Accessibility. ถ้าเปิด **Tap to click** ของ macOS ไว้ ทุกการแตะจะคลิกสิ่งที่อยู่ใต้ pointer ด้วย. ใช้ private framework ของ Apple จึงอาจใช้ไม่ได้หลังอัพเดต macOS
+
 ### Dev
 ดูแล Claude Code session ทุกตัวบนเครื่อง ใช้ได้กับ iTerm2, Terminal และ tmux
 
