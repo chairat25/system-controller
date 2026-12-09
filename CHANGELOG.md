@@ -7,6 +7,9 @@
 ### Added
 - **แตะเพื่อล็อก** (Screen Saver → settings → Tap to Lock, ปิดเป็นค่าเริ่มต้น): แตะ trackpad เบา ๆ ติดกันที่จุดเดิมครบจำนวนที่ตั้ง (3–8, ค่าเริ่มต้น 5) หน้าจอแตกลามจากจุดที่แตะ แล้วเข้า Screen Saver lock (ปลดด้วย Touch ID / รหัสผ่าน). อ่าน touch ผ่าน private framework `MultitouchSupport` ที่โหลดตอน runtime และทำงานเฉพาะตอนเปิด feature. `TapRecognizer`, `TapSequence`, `CrackPattern` อยู่ใน Core พร้อม test. Trackpad ที่ต่อเพิ่มระหว่างเปิดแอปจะถูกอ่านหลังปิด/เปิด feature หรือหลังเครื่องตื่น (ลองใหม่ที่ 0, 5, 15 วินาที)
 
+### Changed
+- ค่าเริ่มต้นของเสียงสำหรับเครื่องที่ติดตั้งใหม่ (และปุ่ม reset): Master volume 0% (เดิม 70%), *One sound per moment* เปิด. Listening และทุก trigger ปิดเหมือนเดิม. เครื่องที่มีการตั้งค่าอยู่แล้วไม่เปลี่ยน
+
 ### งานค้าง
 - Performance: RAM ที่ค้างหลังปิดหน้าต่าง (~35 MB) เป็น fragmentation ของ malloc; ยังไม่ได้ทดสอบโหมดประหยัดบนเครื่องสเปกต่ำจริง
 - ทดสอบ pair กับ PC Windows จริง (ทั้งสองทิศการ dial) และ Mac 2 เครื่องที่อัปเดตเป็น build นี้ทั้งคู่

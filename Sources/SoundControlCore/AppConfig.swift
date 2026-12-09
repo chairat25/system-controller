@@ -139,11 +139,12 @@ public struct AppConfig: Codable, Sendable, Equatable {
     /// macOS tweaks currently applied, with the values they replaced (one per `MacSoundTweak.keys` entry).
     public var appliedTweaks: [MacSoundTweak: [PrefValue]]
 
+    /// A fresh install makes no sound until its owner asks for it, and stays gentle once they do.
     public static var `default`: AppConfig {
         AppConfig(
-            version: currentVersion, isListening: false, masterVolume: 0.7, activePack: .builtIn(.crystal),
+            version: currentVersion, isListening: false, masterVolume: 0, activePack: .builtIn(.crystal),
             customPacks: [], triggers: [:], userSounds: [], quietHours: .default,
-            batteryLowPercent: 20, batteryCriticalPercent: 10, idleMinutes: 5
+            batteryLowPercent: 20, batteryCriticalPercent: 10, idleMinutes: 5, avoidOverlap: true
         )
     }
 

@@ -169,10 +169,11 @@ event ถี่ๆ (กดคีย์, คลิก, ปรับ volume, ส�
 
 ### Settings
 - Listening, Master volume, **Launch at login**
+- ติดตั้งใหม่เงียบสนิท: Listening ปิด, ทุก trigger ปิด, Master volume 0% (ต้องเลื่อนขึ้นเองจึงได้ยิน รวมทั้งปุ่มฟังตัวอย่าง), *One sound per moment* เปิด
 - **Responsiveness**
   - *Instant sounds*: output พร้อมเล่นตลอดขณะใช้เครื่อง (พักเองเมื่อไม่ได้ใช้ ไม่กันเครื่อง sleep)
   - *One sound per moment*: event ที่เกิดพร้อมกันเล่นแค่ตัวแรก
-- **macOS sounds → Replace macOS sounds** (เปิดเป็นค่าเริ่มต้น): ถ้า trigger เปิดอยู่และ macOS มีเสียงของตัวเองในจังหวะเดียวกัน แอปจะ mute เสียง macOS ให้ จะได้ไม่มีเสียงระบบดังก่อนหรือดังทับ
+- **macOS sounds → Replace macOS sounds** (ปิดเป็นค่าเริ่มต้น): ถ้า trigger เปิดอยู่และ macOS มีเสียงของตัวเองในจังหวะเดียวกัน แอปจะ mute เสียง macOS ให้ จะได้ไม่มีเสียงระบบดังก่อนหรือดังทับ
   | trigger ที่เปิด | เสียง macOS ที่ถูก mute |
   |---|---|
   | Charger connected | charging chime |
