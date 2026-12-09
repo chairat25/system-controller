@@ -9,6 +9,9 @@ struct AppConfigTests {
         let config = AppConfig.default
         #expect(config.enabledTriggers.isEmpty)
         #expect(!config.isListening)
+        #expect(config.masterVolume == 0)
+        #expect(config.avoidOverlap)
+        #expect(!config.keepAudioReady && !config.replaceMacSounds && !config.hideScreenshotThumbnail)
         #expect(AppConfig.playing.enabledTriggers == TriggerCatalog.recommended)
         #expect(config.activePack == .builtIn(.crystal))
     }

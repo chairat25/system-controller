@@ -7,7 +7,7 @@ import OSLog
 /// The power button and Touch ID are handled below the event system and cannot be blocked.
 @MainActor
 final class KeyboardBlocker {
-    static let permissionMessage = "Keyboard lock needs Accessibility permission. Turn on Sound Control in System Settings → Privacy & Security → Accessibility, then try again."
+    static let permissionMessage = "Keyboard lock needs Accessibility permission. Turn on System Controller in System Settings → Privacy & Security → Accessibility, then try again."
 
     /// `NSEvent.EventType.systemDefined`: media, volume and brightness keys. CGEventType has no case for it.
     private static let systemDefinedType: UInt32 = 14

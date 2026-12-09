@@ -73,13 +73,13 @@ struct ScreenSaverSettingsPage: View {
             get: { tapLock.tapCount },
             set: { value in model.updateAppSettings { $0.withTapLock($0.tapLock.withTapCount(value)) } }),
                 in: TapLockSettings.countRange) {
-            SettingRow("Taps needed", systemImage: "number") {
+            SettingRow("Three-finger taps", systemImage: "number") {
                 Text(verbatim: "\(tapLock.tapCount)").monospacedDigit()
             }
         }
         .disabled(!tapLock.isEnabled)
-        Footnote("Tap lightly and quickly on one spot. The screen cracks from there, then locks.")
-        Footnote("With Tap to click on, each tap also clicks what is under the pointer, so clicking one spot repeatedly can lock too.")
+        Footnote("Tap quickly with three fingers on one spot to crack the screen at the pointer. Then tap with one finger to break it open: 5 more taps lock it. Stop for 3 seconds and it heals.")
+        Footnote("If Look up is set to a three-finger tap in Trackpad settings, it may open too.")
         if let problem = model.tapLock.problem {
             Footnote(problem, tone: Theme.warning)
         }

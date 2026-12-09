@@ -15,6 +15,8 @@ final class KeyboardLockOverlay {
     private let lock: KeyboardLock
     private let link: ScreenSaverLink
     private let sessions: ClaudeSessionMonitor?
+    /// Set when the lock follows breaking glass; cleared for panels rebuilt later.
+    private var entrance: ScreenSaverEntrance?
     private let onUnlock: @MainActor () -> Void
     private let onPasswordPrompt: @MainActor () -> Void
     private let scanController: OwnerScanController
@@ -47,6 +49,7 @@ final class KeyboardLockOverlay {
     init(lock: KeyboardLock,
          link: ScreenSaverLink,
          sessions: ClaudeSessionMonitor?,
+         entrance: ScreenSaverEntrance? = nil,
          onUnlock: @escaping @MainActor () -> Void,
          onPasswordPrompt: @escaping @MainActor () -> Void) {
         let dimmer = ScreenSaverDimmer(settings: link.read)
@@ -54,6 +57,7 @@ final class KeyboardLockOverlay {
         self.lock = lock
         self.link = link
         self.sessions = sessions
+        self.entrance = entrance
         self.onUnlock = onUnlock
         self.onPasswordPrompt = onPasswordPrompt
         let screens = NSScreen.screens
@@ -65,14 +69,16 @@ final class KeyboardLockOverlay {
         )
         self.shieldSpace = SkyLightShieldSpace()
         buildPanels(for: screens)
-        for window in NSApp.windows where !panels.contains(where: { $0 === window })
-            && NSStringFromClass(type(of: window)) != Self.statusBarWindowClass {
-            window.orderOut(nil)
-        }
         NSApp.activate(ignoringOtherApps: true)
         savedPresentation = NSApp.presentationOptions
         NSApp.presentationOptions = Self.kioskPresentation
         presentPanels(keyIndex: initialScreen)
+        // After the panels are up, so the desktop never shows between breaking glass and the lock.
+        for window in NSApp.windows where !panels.contains(where: { $0 === window })
+            && NSStringFromClass(type(of: window)) != Self.statusBarWindowClass {
+            window.orderOut(nil)
+        }
+        self.entrance = nil
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated { self?.attachToShieldSpaceIfNeeded() }
         }
@@ -152,6 +158,7 @@ final class KeyboardLockOverlay {
             panel.contentView = NSHostingView(rootView: KeyboardLockView(lock: lock, link: link, dimmer: dimmer,
                                                                          drawer: drawers[index], sessions: sessions,
                                                                          display: screen,
+                                                                         entrance: entrance,
                                                                          screenIndex: index,
                                                                          scanController: scanController,
                                                                          onUnlock: onUnlock,
@@ -296,6 +303,7 @@ private struct KeyboardLockView: View {
     let drawer: DrawerState
     let sessions: ClaudeSessionMonitor?
     let display: NSScreen
+    let entrance: ScreenSaverEntrance?
     let screenIndex: Int
     let scanController: OwnerScanController
     let onUnlock: @MainActor () -> Void
@@ -313,7 +321,7 @@ private struct KeyboardLockView: View {
         let settings = link.settings
         return ZStack {
             // One mascot, on the first display, is enough company and saves drawing on every screen.
-            ScreenSaverView(settings: settings, dimmer: dimmer, mascot: screenIndex == 0 ? settings.activeMascot : .none, display: display, onUpdate: link.update) {
+            ScreenSaverView(settings: settings, dimmer: dimmer, mascot: screenIndex == 0 ? settings.activeMascot : .none, display: display, entrance: entrance, onUpdate: link.update) {
                 OwnerUnlockControls(screenIndex: screenIndex, scanController: scanController, onPasswordPrompt: onPasswordPrompt)
             } corner: {
                 if settings.showsSessions, let sessions {

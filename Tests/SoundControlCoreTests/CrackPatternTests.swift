@@ -9,39 +9,60 @@ struct CrackPatternTests {
 
     private static let origins = [CGPoint(x: 756, y: 491), CGPoint(x: 0, y: 982), CGPoint(x: 1500, y: 10)]
 
-    @Test("every main crack starts where the tap was and runs to an edge", arguments: origins)
-    func startsAtTheTap(origin: CGPoint) {
-        let rays = CrackPattern.make(origin: origin, size: size, seed: 7).filter { $0.kind == .ray }
-        #expect(rays.count >= 10)
-        for ray in rays {
-            #expect(ray.points.first == origin)
-            #expect(ray.start == 0)
-            let end = ray.points.last!
-            #expect(end.x <= 0.5 || end.x >= size.width - 0.5 || end.y <= 0.5 || end.y >= size.height - 0.5)
+    private func onEdge(_ point: CGPoint) -> Bool {
+        point.x <= 0.5 || point.x >= size.width - 0.5 || point.y <= 0.5 || point.y >= size.height - 0.5
+    }
+
+    private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    @Test("long and short cracks all burst from the impact, the long ones to an edge", arguments: origins)
+    func radials(origin: CGPoint) {
+        let rays = CrackPattern.make(origin: origin, size: size, seed: 7).cracks.filter { $0.kind == .ray }
+        #expect(rays.count >= 18)
+        #expect(rays.allSatisfy { $0.points.first == origin })
+        let reaching = rays.filter { onEdge($0.points.last!) }
+        #expect(reaching.count >= 8)
+        #expect(reaching.count < rays.count)
+    }
+
+    @Test("cracks thin out away from the impact")
+    func taper() {
+        let cracks = CrackPattern.make(origin: Self.origins[0], size: size, seed: 7).cracks
+        for crack in cracks where crack.kind == .ray || crack.kind == .splinter {
+            #expect(crack.startWidth > crack.endWidth && crack.endWidth >= 0)
         }
     }
 
-    @Test("stays on the screen and grows within the animation", arguments: origins)
+    @Test("the web of shards is dense around the impact and sparse far out")
+    func web() {
+        let origin = Self.origins[0]
+        let result = CrackPattern.make(origin: origin, size: size, seed: 7)
+        let rings = result.cracks.filter { $0.kind == .ring }
+        let near = rings.filter { distance($0.points[0], origin) < 100 }.count
+        let far = rings.filter { distance($0.points[0], origin) > 220 }.count
+        #expect(near > far)
+        #expect(result.shards.count >= 5)
+        #expect(result.shards.allSatisfy { $0.points.count >= 3 && (-1...1).contains($0.tone) })
+    }
+
+    @Test("the glass is crushed to crumbs right at the impact")
+    func crushed() {
+        let origin = Self.origins[0]
+        let crumbs = CrackPattern.make(origin: origin, size: size, seed: 7).crumbs
+        #expect(crumbs.count >= 60)
+        #expect(crumbs.allSatisfy { crumb in crumb.points.allSatisfy { distance($0, origin) < 70 } })
+    }
+
+    @Test("everything stays on the screen", arguments: origins)
     func staysInside(origin: CGPoint) {
-        for line in CrackPattern.make(origin: origin, size: size, seed: 11) {
-            #expect(line.points.count >= 2)
-            #expect(line.start >= 0 && line.start < line.end && line.end <= 1)
-            for point in line.points {
-                #expect(point.x >= 0 && point.x <= size.width && point.y >= 0 && point.y <= size.height)
-            }
-        }
+        let result = CrackPattern.make(origin: origin, size: size, seed: 11)
+        let points = result.cracks.flatMap(\.points) + (result.shards + result.crumbs).flatMap(\.points)
+        #expect(result.cracks.allSatisfy { $0.points.count >= 2 })
+        #expect(points.allSatisfy { $0.x >= 0 && $0.x <= size.width && $0.y >= 0 && $0.y <= size.height })
+        #expect(points.allSatisfy { distance($0, result.origin) <= result.reach + 0.5 })
     }
 
-    @Test("spreads outwards: side cracks and rings start after the main cracks")
-    func spreads() {
-        let lines = CrackPattern.make(origin: Self.origins[0], size: size, seed: 3)
-        let others = lines.filter { $0.kind != .ray }
-        #expect(!others.isEmpty)
-        #expect(others.allSatisfy { $0.start > 0 })
-        #expect(lines.map(\.end).max() == 1)
-    }
-
-    @Test("the same seed draws the same glass, another seed a different one")
+    @Test("the same seed breaks the same way, another seed differently")
     func seeded() {
         let origin = Self.origins[0]
         #expect(CrackPattern.make(origin: origin, size: size, seed: 5)
@@ -50,17 +71,20 @@ struct CrackPatternTests {
                 != CrackPattern.make(origin: origin, size: size, seed: 6))
     }
 
-    @Test("an empty screen has nothing to crack, and a tap off screen is pulled back on")
+    @Test("an empty screen has nothing to break, and an impact off screen is pulled back on")
     func edges() {
-        #expect(CrackPattern.make(origin: .zero, size: .zero, seed: 1).isEmpty)
+        let empty = CrackPattern.make(origin: .zero, size: .zero, seed: 1)
+        #expect(empty.cracks.isEmpty && empty.shards.isEmpty && empty.crumbs.isEmpty)
         let outside = CrackPattern.make(origin: CGPoint(x: -50, y: 5000), size: size, seed: 1)
-        #expect(outside.first?.points.first == CGPoint(x: 0, y: size.height))
+        #expect(outside.origin == CGPoint(x: 0, y: size.height))
+        #expect(!outside.cracks.isEmpty)
     }
 
-    @Test("maps the finger on the trackpad to the same place on the screen")
+    @Test("cracks where the pointer rests, also on a screen left of or below the main one")
     func maps() {
-        #expect(CrackPattern.origin(x: 0, y: 1, in: size) == CGPoint(x: 0, y: size.height))
-        #expect(CrackPattern.origin(x: 0.5, y: 0.5, in: size) == CGPoint(x: 756, y: 491))
-        #expect(CrackPattern.origin(x: 1.4, y: -0.2, in: size) == CGPoint(x: size.width, y: 0))
+        let main = CGRect(origin: .zero, size: size)
+        #expect(CrackPattern.origin(pointer: CGPoint(x: 300, y: 700), in: main) == CGPoint(x: 300, y: 700))
+        let left = CGRect(x: -1920, y: -98, width: 1920, height: 1080)
+        #expect(CrackPattern.origin(pointer: CGPoint(x: -1900, y: 2), in: left) == CGPoint(x: 20, y: 100))
     }
 }

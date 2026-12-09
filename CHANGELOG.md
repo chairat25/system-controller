@@ -5,7 +5,13 @@
 ## [Unreleased]
 
 ### Added
-- **แตะเพื่อล็อก** (Screen Saver → settings → Tap to Lock, ปิดเป็นค่าเริ่มต้น): แตะ trackpad เบา ๆ ติดกันที่จุดเดิมครบจำนวนที่ตั้ง (3–8, ค่าเริ่มต้น 5) หน้าจอแตกลามจากจุดที่แตะ แล้วเข้า Screen Saver lock (ปลดด้วย Touch ID / รหัสผ่าน). อ่าน touch ผ่าน private framework `MultitouchSupport` ที่โหลดตอน runtime และทำงานเฉพาะตอนเปิด feature. `TapRecognizer`, `TapSequence`, `CrackPattern` อยู่ใน Core พร้อม test. Trackpad ที่ต่อเพิ่มระหว่างเปิดแอปจะถูกอ่านหลังปิด/เปิด feature หรือหลังเครื่องตื่น (ลองใหม่ที่ 0, 5, 15 วินาที)
+- **แตะเพื่อล็อก** (Screen Saver → settings → Tap to Lock, ปิดเป็นค่าเริ่มต้น): แตะ trackpad ด้วย 3 นิ้ว ติดกันที่จุดเดิมครบจำนวนที่ตั้ง (2–8, ค่าเริ่มต้น 2) หน้าจอแตกแบบกระจก (จุดกระแทกแตกละเอียด, รอยรัศมีเรียว, ใยแมงมุม, เศษเอียง, แฟลชและสั่นตอนกระแทก) ลามจากตำแหน่ง pointer. แตะ 1 นิ้วต่ออีก 5 ครั้ง: รูเปิดเห็น background ของ Screen Saver, เศษกระจกร่วง, รอยแตกเพิ่ม จนหมดจอ แล้วเข้า Screen Saver lock โดยนาฬิกา/widget fade เข้า (ปลดด้วย Touch ID / รหัสผ่าน). หยุดเกิน 3 วินาทีรอยสมานหายโดยไม่ล็อก. อ่าน touch ผ่าน private framework `MultitouchSupport` ที่โหลดตอน runtime และทำงานเฉพาะตอนเปิด feature. `TapRecognizer`, `TapSequence`, `BreakStages`, `CrackPattern`, `GlassHole` อยู่ใน Core พร้อม test. `TouchFrameRelay` เก็บ handler ใน struct เพื่อไม่ให้ call ลึกขึ้นทุก frame จน stack ของ trackpad thread ล้นและแอป crash. Trackpad ที่ต่อเพิ่มระหว่างเปิดแอปจะถูกอ่านหลังปิด/เปิด feature หรือหลังเครื่องตื่น (ลองใหม่ที่ 0, 5, 15 วินาที)
+
+### Changed
+- ค่าเริ่มต้นของเสียงสำหรับเครื่องที่ติดตั้งใหม่ (และปุ่ม reset): Master volume 0% (เดิม 70%), *One sound per moment* เปิด. Listening และทุก trigger ปิดเหมือนเดิม. เครื่องที่มีการตั้งค่าอยู่แล้วไม่เปลี่ยน
+
+### Fixed
+- ข้อความขอสิทธิ์ Accessibility บอกให้เปิด "System Controller" ตามชื่อที่อยู่ในรายการของ System Settings (เดิมเป็นชื่อเก่า "Sound Control")
 
 ### งานค้าง
 - Performance: RAM ที่ค้างหลังปิดหน้าต่าง (~35 MB) เป็น fragmentation ของ malloc; ยังไม่ได้ทดสอบโหมดประหยัดบนเครื่องสเปกต่ำจริง

@@ -36,14 +36,13 @@ struct MacSoundTweakTests {
         #expect(decoded.appliedTweaks == [.volumeFeedback: [.absent], .chargingChime: [.bool(false)]])
     }
 
-    @Test("new switches default off and toggle immutably")
+    @Test("one sound per moment starts on, the audio output is not kept ready, and both toggle immutably")
     func switches() {
         let config = AppConfig.playing
-        #expect(!config.avoidOverlap && !config.keepAudioReady)
-        #expect(config.withAvoidOverlap(true).avoidOverlap)
+        #expect(config.avoidOverlap && !config.keepAudioReady)
         #expect(!config.withAvoidOverlap(false).avoidOverlap)
-        #expect(!config.withKeepAudioReady(false).keepAudioReady)
-        #expect(!config.avoidOverlap)
+        #expect(config.withKeepAudioReady(true).keepAudioReady)
+        #expect(config.avoidOverlap && !config.keepAudioReady)
     }
 }
 

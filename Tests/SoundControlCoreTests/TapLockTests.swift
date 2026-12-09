@@ -4,15 +4,16 @@ import Testing
 
 @Suite("Tap lock settings")
 struct TapLockSettingsTests {
-    @Test("is off by default and asks for five taps")
+    @Test("is off by default and asks for two taps while the feature is being tried")
     func defaults() {
         #expect(!TapLockSettings.default.isEnabled)
-        #expect(TapLockSettings.default.tapCount == 5)
+        #expect(TapLockSettings.default.tapCount == 2)
     }
 
     @Test("keeps the tap count inside the allowed range")
     func clamps() {
-        #expect(TapLockSettings(isEnabled: true, tapCount: 1).tapCount == 3)
+        #expect(TapLockSettings(isEnabled: true, tapCount: 1).tapCount == 2)
+        #expect(TapLockSettings(isEnabled: true, tapCount: 2).tapCount == 2)
         #expect(TapLockSettings(isEnabled: true, tapCount: 99).tapCount == 8)
     }
 
@@ -69,6 +70,37 @@ struct TapRecognizerTests {
         #expect(outcome(of: [([finger(x: 0.5)], 1, 0), ([finger(x: 0.6)], 1.05, 0), ([], 1.08, 0)]) == .other)
     }
 
+    @Test("three still fingers are one tap at their middle, even landing and lifting one by one")
+    func threeFingers() throws {
+        let left = finger(1, x: 0.3, y: 0.4)
+        let middle = finger(2, x: 0.45, y: 0.55)
+        let right = finger(3, x: 0.6, y: 0.4)
+        let result = outcome(of: [([left], 1.00, 0), ([left, middle], 1.02, 0), ([left, middle, right], 1.05, 0),
+                                  ([middle, right], 1.25, 0), ([], 1.30, 0)])
+        guard case .tap(let tap) = try #require(result) else {
+            Issue.record("not a tap")
+            return
+        }
+        #expect(tap.fingers == 3)
+        #expect(abs(tap.x - 0.45) < 0.0001)
+        #expect(abs(tap.y - 0.45) < 0.0001)
+        #expect(tap.time == 1.30)
+    }
+
+    @Test("three fingers swiping or resting are not a tap")
+    func threeFingerSwipeOrRest() {
+        let still = [finger(1, x: 0.3), finger(2, x: 0.45), finger(3, x: 0.6)]
+        let slid = [finger(1, x: 0.3), finger(2, x: 0.45), finger(3, x: 0.7)]
+        #expect(outcome(of: [(still, 1, 0), (slid, 1.05, 0), ([], 1.08, 0)]) == .other)
+        #expect(outcome(of: [(still, 1, 0), ([], 1.5, 0)]) == .other)
+    }
+
+    @Test("four fingers are not a tap")
+    func fourFingers() {
+        let four = (1...4).map { finger($0, x: 0.2 * Double($0)) }
+        #expect(outcome(of: [(four, 1, 0), ([], 1.05, 0)]) == .other)
+    }
+
     @Test("two fingers are not a tap, even if one lifts first")
     func twoFingers() {
         let result = outcome(of: [([finger(1)], 1, 0), ([finger(1), finger(2, x: 0.7)], 1.02, 0),
@@ -111,6 +143,11 @@ struct TapSequenceTests {
     @Test("completes on the tap that reaches the target, then starts over")
     func completes() {
         #expect(run([tap(0), tap(0.3), tap(0.6), tap(0.9)], target: 3) == [false, false, true, false])
+    }
+
+    @Test("leaves room between taps for three fingers, which are slower to land and lift")
+    func unhurried() {
+        #expect(run([tap(0), tap(0.65)], target: 2) == [false, true])
     }
 
     @Test("a long pause starts the count again")

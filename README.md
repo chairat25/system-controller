@@ -110,7 +110,7 @@ scripts/build-app.sh --universal --dmg   # แบบ release: Apple Silicon + In
 
 ไม่ใช่ระบบกันเครื่องแบบ lock screen ของ macOS: force quit แอป (Cmd+Opt+Esc) ยังปิด overlay ได้ ถ้าต้องกันจริงใช้ Lock Screen (Control+Command+Q)
 
-**แตะเพื่อล็อก** (⚙️ settings ของ tab → **Tap to Lock**, ปิดเป็นค่าเริ่มต้น): แตะ trackpad เบา ๆ เร็ว ๆ ที่จุดเดิมครบจำนวนที่ตั้ง (3–8 ครั้ง) หน้าจอบนจอที่ pointer อยู่จะแตกลามจากตำแหน่งที่แตะ แล้วล็อกแบบเดียวกับ Screen Saver. ต้องให้สิทธิ์ Accessibility. ถ้าเปิด **Tap to click** ของ macOS ไว้ ทุกการแตะจะคลิกสิ่งที่อยู่ใต้ pointer ด้วย. ใช้ private framework ของ Apple จึงอาจใช้ไม่ได้หลังอัพเดต macOS
+**แตะเพื่อล็อก** (⚙️ settings ของ tab → **Tap to Lock**, ปิดเป็นค่าเริ่มต้น): แตะ trackpad ด้วย **3 นิ้ว** เร็ว ๆ ที่จุดเดิมครบจำนวนที่ตั้ง (2–8 ครั้ง) จอที่ pointer อยู่จะแตกจากตำแหน่ง pointer (click และแตะ 1 นิ้วตามปกติไม่ทำให้แตก). จากนั้นแตะ 1 นิ้วต่อทีละครั้ง: 2 ครั้งแรกรูกว้างขึ้นจนเห็น background ของ Screen Saver ข้างหลัง, อีก 3 ครั้งรอยแตกเพิ่มจนกระจกหลุดหมดจอ แล้วล็อกแบบเดียวกับ Screen Saver. หยุดแตะเกิน 3 วินาทีก่อนครบ รอยจะสมานหายโดยไม่ล็อก. ต้องให้สิทธิ์ Accessibility. ถ้าตั้ง **Look up** ของ macOS เป็นแตะ 3 นิ้ว หน้าต่าง Look up อาจเปิดด้วย. ใช้ private framework ของ Apple จึงอาจใช้ไม่ได้หลังอัพเดต macOS
 
 ### Dev
 ดูแล Claude Code session ทุกตัวบนเครื่อง ใช้ได้กับ iTerm2, Terminal และ tmux
@@ -169,10 +169,11 @@ event ถี่ๆ (กดคีย์, คลิก, ปรับ volume, ส�
 
 ### Settings
 - Listening, Master volume, **Launch at login**
+- ติดตั้งใหม่เงียบสนิท: Listening ปิด, ทุก trigger ปิด, Master volume 0% (ต้องเลื่อนขึ้นเองจึงได้ยิน รวมทั้งปุ่มฟังตัวอย่าง), *One sound per moment* เปิด
 - **Responsiveness**
   - *Instant sounds*: output พร้อมเล่นตลอดขณะใช้เครื่อง (พักเองเมื่อไม่ได้ใช้ ไม่กันเครื่อง sleep)
   - *One sound per moment*: event ที่เกิดพร้อมกันเล่นแค่ตัวแรก
-- **macOS sounds → Replace macOS sounds** (เปิดเป็นค่าเริ่มต้น): ถ้า trigger เปิดอยู่และ macOS มีเสียงของตัวเองในจังหวะเดียวกัน แอปจะ mute เสียง macOS ให้ จะได้ไม่มีเสียงระบบดังก่อนหรือดังทับ
+- **macOS sounds → Replace macOS sounds** (ปิดเป็นค่าเริ่มต้น): ถ้า trigger เปิดอยู่และ macOS มีเสียงของตัวเองในจังหวะเดียวกัน แอปจะ mute เสียง macOS ให้ จะได้ไม่มีเสียงระบบดังก่อนหรือดังทับ
   | trigger ที่เปิด | เสียง macOS ที่ถูก mute |
   |---|---|
   | Charger connected | charging chime |
