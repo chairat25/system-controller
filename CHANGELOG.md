@@ -10,6 +10,9 @@
 ### Changed
 - ค่าเริ่มต้นของเสียงสำหรับเครื่องที่ติดตั้งใหม่ (และปุ่ม reset): Master volume 0% (เดิม 70%), *One sound per moment* เปิด. Listening และทุก trigger ปิดเหมือนเดิม. เครื่องที่มีการตั้งค่าอยู่แล้วไม่เปลี่ยน
 
+### Fixed
+- ข้อความขอสิทธิ์ Accessibility บอกให้เปิด "System Controller" ตามชื่อที่อยู่ในรายการของ System Settings (เดิมเป็นชื่อเก่า "Sound Control")
+
 ### งานค้าง
 - Performance: RAM ที่ค้างหลังปิดหน้าต่าง (~35 MB) เป็น fragmentation ของ malloc; ยังไม่ได้ทดสอบโหมดประหยัดบนเครื่องสเปกต่ำจริง
 - ทดสอบ pair กับ PC Windows จริง (ทั้งสองทิศการ dial) และ Mac 2 เครื่องที่อัปเดตเป็น build นี้ทั้งคู่
