@@ -2,6 +2,14 @@ import AppKit
 import SwiftUI
 import SoundControlCore
 
+/// How the screen saver arrives after breaking glass: the background is already there, the rest fades in.
+struct ScreenSaverEntrance {
+    /// The screen the glass broke on.
+    let screenFrame: CGRect
+    /// The photo already loaded for that screen, so the background does not blink while loading again.
+    let photo: NSImage?
+}
+
 /// The Smartheart Screen Saver: title on top, the chosen widgets in the middle, the owner's
 /// fingerprint zone at the bottom, the working Claude sessions in the corner the owner picked and a mascot strolling below.
 /// The screen dims with `dimmer`; the clock and the mascot can each hold their own level while the rest goes dark.
@@ -11,10 +19,12 @@ struct ScreenSaverView<Unlock: View, Corner: View>: View {
     /// The animal strolling along the bottom; `.none` on screens that should not have one.
     let mascot: Mascot
     var display: NSScreen? = nil
+    var entrance: ScreenSaverEntrance? = nil
     var onUpdate: ScreenSaverUpdate = { _ in }
     @ViewBuilder let unlock: () -> Unlock
     @ViewBuilder let corner: () -> Corner
 
+    @State private var hasArrived = false
     @State private var itemSizes: [ScreenSaverItem: CGSize] = [:]
     @State private var activeDrag: ActiveWidgetDrag?
     /// Live size while pinching or dragging a resize handle, saved when the gesture ends.
@@ -23,29 +33,37 @@ struct ScreenSaverView<Unlock: View, Corner: View>: View {
 
     private var screen: Double { dimmer.brightness }
 
+    /// Everything over the background waits unseen for one moment when it is to fade in.
+    private var foreground: Double { entrance == nil || hasArrived ? 1 : 0 }
+
     var body: some View {
         ZStack {
             Color.black
             ScreenSaverBackgroundView(background: settings.background,
                                       customName: settings.customBackgroundName,
-                                      display: display)
+                                      display: display,
+                                      initialImage: entrance?.screenFrame == display?.frame ? entrance?.photo : nil)
                 .opacity(screen)
-            if mascot != .none {
-                let light = settings.mascotBrightness(screen: screen)
-                MascotStroll(mascot: mascot, isPaused: light < Layout.darkEnough)
-                    .padding(.horizontal, Layout.sideInset)
-                    .padding(.vertical, Layout.mascotVerticalInset)
-                    .opacity(light)
+            ZStack {
+                if mascot != .none {
+                    let light = settings.mascotBrightness(screen: screen)
+                    MascotStroll(mascot: mascot, isPaused: light < Layout.darkEnough)
+                        .padding(.horizontal, Layout.sideInset)
+                        .padding(.vertical, Layout.mascotVerticalInset)
+                        .opacity(light)
+                }
+                widgetsCanvas
+                if settings.showsTitle {
+                    header
+                        .opacity(screen)
+                        .padding(.top, Layout.topInset)
+                        .padding(.horizontal, Layout.sideInset)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .allowsHitTesting(false)
+                }
             }
-            widgetsCanvas
-            if settings.showsTitle {
-                header
-                .opacity(screen)
-                .padding(.top, Layout.topInset)
-                .padding(.horizontal, Layout.sideInset)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .allowsHitTesting(false)
-            }
+            .opacity(foreground)
+            // Outside the fade: Touch ID pauses while its view is not fully opaque.
             unlock()
                 .padding(.bottom, Layout.bottomInset)
                 .padding(.horizontal, Layout.sideInset)
@@ -57,6 +75,9 @@ struct ScreenSaverView<Unlock: View, Corner: View>: View {
         .animation(.linear(duration: 0.5), value: screen)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
+        .onAppear {
+            withAnimation(.easeOut(duration: Layout.arrivalDuration)) { hasArrived = true }
+        }
     }
 
     private var header: some View {
@@ -293,6 +314,7 @@ private enum Layout {
     static let mascotVerticalInset: CGFloat = 16
     /// Below this brightness the mascot cannot be seen, so it stops drawing.
     static let darkEnough = 0.02
+    static let arrivalDuration = 0.7
 }
 
 /// Renders the chosen screen saver backdrop (solid pitch black, gradient, starfield, macOS wallpaper or custom photo).
@@ -300,14 +322,23 @@ struct ScreenSaverBackgroundView: View {
     let background: ScreenSaverBackground
     let customName: String?
     var display: NSScreen? = nil
+    /// A photo loaded beforehand, shown from the first frame instead of loading it again.
+    var initialImage: NSImage? = nil
 
     @State private var loadedImage: NSImage?
+    /// The photo loaded beforehand serves the first background only; later choices load their own.
+    @State private var isInitialImageSpent = false
 
     var body: some View {
         content
             .ignoresSafeArea()
             .task(id: "\(background.rawValue)-\(customName ?? "")") {
-                loadedImage = await loadImage()
+                if let initialImage, !isInitialImageSpent {
+                    loadedImage = initialImage
+                } else {
+                    loadedImage = await loadImage()
+                }
+                isInitialImageSpent = true
             }
             .onDisappear {
                 loadedImage = nil
@@ -376,7 +407,7 @@ struct ScreenSaverBackgroundView: View {
                 CosmosStarfield()
             }
         case .desktopWallpaper, .customImage:
-            if let loadedImage {
+            if let loadedImage = loadedImage ?? (isInitialImageSpent ? nil : initialImage) {
                 GeometryReader { proxy in
                     Image(nsImage: loadedImage)
                         .resizable()

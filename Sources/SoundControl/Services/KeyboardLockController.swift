@@ -26,12 +26,13 @@ final class KeyboardLockController {
         startLock(.holdButton, link: .fixed(.default), sessions: nil)
     }
 
-    func lockForOwner(link: ScreenSaverLink, sessions: ClaudeSessionMonitor) {
+    func lockForOwner(link: ScreenSaverLink, sessions: ClaudeSessionMonitor,
+                      entrance: ScreenSaverEntrance? = nil) {
         guard OwnerAuth.isAvailable else {
             problem = OwnerAuth.setupMessage
             return
         }
-        startLock(.ownerAuthentication, link: link, sessions: sessions)
+        startLock(.ownerAuthentication, link: link, sessions: sessions, entrance: entrance)
     }
 
     func unlockKeyboard() {
@@ -46,7 +47,8 @@ final class KeyboardLockController {
         DispatchQueue.main.async { malloc_zone_pressure_relief(nil, 0) }
     }
 
-    private func startLock(_ unlock: UnlockMethod, link: ScreenSaverLink, sessions: ClaudeSessionMonitor?) {
+    private func startLock(_ unlock: UnlockMethod, link: ScreenSaverLink, sessions: ClaudeSessionMonitor?,
+                           entrance: ScreenSaverEntrance? = nil) {
         guard lock == nil else { return }
         guard KeyboardBlocker.hasPermission else {
             KeyboardBlocker.requestPermission()
@@ -60,7 +62,7 @@ final class KeyboardLockController {
         let next = KeyboardLock(lockedAt: Date(), unlock: unlock)
         problem = nil
         lock = next
-        overlay = KeyboardLockOverlay(lock: next, link: link, sessions: sessions, onUnlock: { [weak self] in self?.unlockKeyboard() },
+        overlay = KeyboardLockOverlay(lock: next, link: link, sessions: sessions, entrance: entrance, onUnlock: { [weak self] in self?.unlockKeyboard() },
                                       onPasswordPrompt: { [weak self] in Task { await self?.unlockWithPassword() } })
         if next.expires { scheduleExpiry() }
         onLock?()

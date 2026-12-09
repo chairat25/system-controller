@@ -1,21 +1,27 @@
 import AppKit
 import QuartzCore
+import SwiftUI
 import SoundControlCore
 
-/// Cracks spreading over one screen from the tapped spot, drawn on a clear panel above everything open.
-/// It only draws lines, so it needs no Screen Recording permission.
+/// Breaking glass over one screen, drawn on a clear panel above everything open.
+/// It only draws on top, so it needs no Screen Recording permission.
 @MainActor
 final class CrackOverlay {
-    private static let spreadDuration: TimeInterval = 1.5
-    /// The finished cracks stay a moment before the lock covers them.
-    private static let holdDuration: TimeInterval = 0.35
-    static let totalDuration = spreadDuration + holdDuration
-    private static let dimOpacity: Float = 0.35
+    private static let healDuration: TimeInterval = 0.8
+    /// How dark the screen saver makes a photo behind its widgets.
+    private static let photoDimming = 0.35
 
     private let panel: NSPanel
+    private let scene: CrackScene
+    private let screen: NSScreen
+    private var photo: NSImage?
+    private var photoTask: Task<Void, Never>?
 
-    /// `x` and `y` are the finger's place on the trackpad, 0...1 from the bottom left.
-    init(screen: NSScreen, x: Double, y: Double) {
+    /// `origin` is where the glass breaks, from the screen's bottom left.
+    init(screen: NSScreen, origin: CGPoint, saver: ScreenSaverSettings) {
+        self.screen = screen
+        scene = CrackScene(size: screen.frame.size, origin: origin, seed: .random(in: .min ... .max),
+                           scale: screen.backingScaleFactor)
         panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
         panel.level = .screenSaver
@@ -28,73 +34,69 @@ final class CrackOverlay {
         // Takes the clicks that taps make, so nothing underneath is pressed while the glass breaks.
         panel.ignoresMouseEvents = false
         let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
-        view.layer = Self.layer(size: screen.frame.size, x: x, y: y, seed: .random(in: .min ... .max),
-                                scale: screen.backingScaleFactor, isAnimated: true)
+        view.layer = scene.root
         view.wantsLayer = true
         panel.contentView = view
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
+        loadBackdrop(saver)
+    }
+
+    /// What the lock screen takes over from the hole, so nothing flickers between the two.
+    var entrance: ScreenSaverEntrance {
+        ScreenSaverEntrance(screenFrame: screen.frame, photo: photo)
+    }
+
+    func advance(to step: Int) { scene.advance(to: step) }
+
+    /// Fades the break away and lets clicks through again at once.
+    func heal() {
+        panel.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.healDuration
+            panel.animator().alphaValue = 0
+        } completionHandler: {
+            MainActor.assumeIsolated {
+                self.close()
+                // A full-screen picture and its layers are freed; give those pages back now.
+                DispatchQueue.main.async { malloc_zone_pressure_relief(nil, 0) }
+            }
+        }
     }
 
     func close() {
+        photoTask?.cancel()
         panel.contentView = nil
         panel.close()
     }
 
-    /// The whole picture; with `isAnimated` off it shows the finished cracks, for checking the drawing.
-    static func layer(size: CGSize, x: Double, y: Double, seed: UInt64, scale: CGFloat,
-                      isAnimated: Bool) -> CALayer {
-        let root = CALayer()
-        root.frame = CGRect(origin: .zero, size: size)
-        let dim = CALayer()
-        dim.frame = root.frame
-        dim.backgroundColor = NSColor.black.cgColor
-        dim.opacity = dimOpacity
-        if isAnimated {
-            dim.add(animation("opacity", from: 0, to: dimOpacity, delay: 0, duration: spreadDuration), forKey: "dim")
-        }
-        root.addSublayer(dim)
-        let origin = CrackPattern.origin(x: x, y: y, in: size)
-        for line in CrackPattern.make(origin: origin, size: size, seed: seed) {
-            let path = CGMutablePath()
-            path.addLines(between: line.points)
-            let width: CGFloat = line.kind == .ray ? 2.2 : 1.1
-            // A dark edge under a bright one reads as glass on both light and dark windows.
-            let edge = stroke(path, color: NSColor.black.withAlphaComponent(0.6), width: width + 2, scale: scale)
-            edge.frame.origin = CGPoint(x: 1.5, y: -1.5)
-            let shine = stroke(path, color: NSColor.white.withAlphaComponent(0.9), width: width, scale: scale)
-            for layer in [edge, shine] {
-                if isAnimated {
-                    let grow = animation("strokeEnd", from: 0, to: 1, delay: line.start * spreadDuration,
-                                         duration: (line.end - line.start) * spreadDuration)
-                    layer.add(grow, forKey: "grow")
-                }
-                root.addSublayer(layer)
+    /// The screen saver's own background: its photo, or a still of its colours.
+    private func loadBackdrop(_ saver: ScreenSaverSettings) {
+        switch saver.background {
+        case .customImage, .desktopWallpaper:
+            let wallpaper = saver.background == .desktopWallpaper
+                ? NSWorkspace.shared.desktopImageURL(for: screen) : nil
+            let isWallpaper = saver.background == .desktopWallpaper
+            photoTask = Task { [weak self] in
+                let image = await Task.detached(priority: .userInitiated) {
+                    isWallpaper ? ScreenSaverBackgroundStore.loadDesktopWallpaper(at: wallpaper)
+                        : ScreenSaverBackgroundStore.loadCustomImage()
+                }.value
+                guard !Task.isCancelled, let self, let image,
+                      let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
+                self.photo = image
+                self.scene.setBackdrop(picture, dimming: Self.photoDimming)
             }
+        default:
+            showStill(of: saver.background)
         }
-        return root
     }
 
-    private static func stroke(_ path: CGPath, color: NSColor, width: CGFloat, scale: CGFloat) -> CAShapeLayer {
-        let layer = CAShapeLayer()
-        layer.path = path
-        layer.strokeColor = color.cgColor
-        layer.fillColor = nil
-        layer.lineWidth = width
-        layer.lineJoin = .miter
-        layer.contentsScale = scale
-        return layer
-    }
-
-    private static func animation(_ keyPath: String, from: Float, to: Float, delay: TimeInterval,
-                                  duration: TimeInterval) -> CABasicAnimation {
-        let animation = CABasicAnimation(keyPath: keyPath)
-        animation.fromValue = from
-        animation.toValue = to
-        animation.beginTime = CACurrentMediaTime() + delay
-        animation.duration = duration
-        // Holds the starting value until its turn, so a crack is not visible before it spreads.
-        animation.fillMode = .backwards
-        return animation
+    private func showStill(of background: ScreenSaverBackground) {
+        let renderer = ImageRenderer(content: ScreenSaverBackgroundView(background: background, customName: nil)
+            .frame(width: screen.frame.width, height: screen.frame.height))
+        // Smooth colours look the same at 1x for a quarter of the memory; only the stars need every pixel.
+        renderer.scale = background == .cosmos ? screen.backingScaleFactor : 1
+        if let picture = renderer.cgImage { scene.setBackdrop(picture, dimming: 0) }
     }
 }

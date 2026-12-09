@@ -111,7 +111,8 @@ final class AppModel {
                 }
                 self.tapLock.start(settings: self.appSettings.tapLock,
                                    isLocked: { [weak self] in self?.keyboardLock.isLocked ?? false },
-                                   lock: { [weak self] in self?.lockForOwner() })
+                                   screenSaver: { [weak self] in self?.screenSaver ?? .default },
+                                   lock: { [weak self] entrance in self?.lockForOwner(entrance: entrance) })
                 self.updater.start(
                     isAutoUpdateEnabled: { [weak self] in self?.appSettings.autoUpdateEnabled ?? false },
                     isLocked: { [weak self] in self?.keyboardLock.isLocked ?? false }
@@ -574,10 +575,10 @@ final class AppModel {
     }
 
     /// Starts the owner-lock screen saver. It reads and changes the settings live, so its drawers can adjust them.
-    func lockForOwner() {
+    func lockForOwner(entrance: ScreenSaverEntrance? = nil) {
         let link = ScreenSaverLink(read: { [weak self] in self?.screenSaver ?? .default },
                                    update: { [weak self] transform in self?.updateScreenSaver(transform) })
-        keyboardLock.lockForOwner(link: link, sessions: sessions)
+        keyboardLock.lockForOwner(link: link, sessions: sessions, entrance: entrance)
     }
 
     func updatePack(_ id: UUID, _ transform: (CustomPack) -> CustomPack) {
@@ -666,11 +667,8 @@ final class AppModel {
         case "relief": malloc_zone_pressure_relief(nil, 0)
         case "tap-lock-on": updateAppSettings { $0.withTapLock($0.tapLock.withEnabled(true)) }
         case "tap-lock-off": updateAppSettings { $0.withTapLock($0.tapLock.withEnabled(false)) }
-        case "crack":
-            // Draws and plays the cracks without locking.
-            UISnapshot.writeImage(of: CrackOverlay.layer(size: CGSize(width: 1512, height: 982), x: 0.25, y: 0.75,
-                                                         seed: 7, scale: 1, isAnimated: false), named: "crack.png")
-            tapLock.preview(x: 0.25, y: 0.75)
+        // Plays every step of the cracks without locking.
+        case "crack": tapLock.preview()
         case "main": showMainWindow()
         case "main-close": MainWindowController.shared.close()
         case "dump": UISnapshot.write(lanSync.debugSummary.joined(separator: "\n"), named: "state.txt")

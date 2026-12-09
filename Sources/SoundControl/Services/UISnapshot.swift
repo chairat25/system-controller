@@ -58,25 +58,6 @@ enum UISnapshot {
         }
     }
 
-    /// Renders a layer tree that is not in any window.
-    static func writeImage(of layer: CALayer, named name: String) {
-        guard let folder,
-              let context = CGContext(data: nil, width: Int(layer.bounds.width), height: Int(layer.bounds.height),
-                                      bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-        context.setFillColor(CGColor(red: 0.35, green: 0.45, blue: 0.6, alpha: 1))
-        context.fill(layer.bounds)
-        layer.render(in: context)
-        guard let image = context.makeImage(),
-              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        do {
-            try data.write(to: folder.appendingPathComponent(name))
-        } catch {
-            logger.error("UI snapshot image failed: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     private static func capture(into folder: URL, label: String) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let summary = NSApp.windows.map { "\(type(of: $0)) visible=\($0.isVisible) \(Int($0.frame.width))x\(Int($0.frame.height))" }
