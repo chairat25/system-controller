@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import os
 import SoundControlCore
 
 /// Reads raw finger positions from the trackpads through Apple's private MultitouchSupport framework.
@@ -9,8 +8,6 @@ import SoundControlCore
 ///
 /// Used from the main thread only; frames arrive on the framework's own thread.
 final class TrackpadTouchReader {
-    typealias FrameHandler = @Sendable (_ device: UInt, _ touches: [TouchSample], _ time: Double) -> Void
-
     private typealias Device = UnsafeMutableRawPointer
     private typealias ContactCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?,
                                                         Int32, Double, Int32) -> Int32
@@ -45,10 +42,10 @@ final class TrackpadTouchReader {
 
     private static let path = "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport"
     /// The C callback carries no context pointer, so the one handler lives here.
-    private static let handler = OSAllocatedUnfairLock<FrameHandler?>(initialState: nil)
+    private static let relay = TouchFrameRelay()
 
     private static let callback: ContactCallback = { device, records, count, time, _ in
-        guard let device, let handler = TrackpadTouchReader.handler.withLock({ $0 }) else { return 0 }
+        guard let device, let handler = TrackpadTouchReader.relay.current else { return 0 }
         handler(UInt(bitPattern: device), TrackpadTouchReader.touches(records, count: Int(count)), time)
         return 0
     }
@@ -61,14 +58,14 @@ final class TrackpadTouchReader {
     var isRunning: Bool { !devices.isEmpty }
 
     /// False when there is no framework or no trackpad to read.
-    func start(_ onFrame: @escaping FrameHandler) -> Bool {
+    func start(_ onFrame: @escaping TouchFrameHandler) -> Bool {
         stop()
         guard let functions, let list = functions.createList()?.takeRetainedValue() else { return false }
         let found = (0..<CFArrayGetCount(list)).compactMap { index in
             CFArrayGetValueAtIndex(list, index).map { Device(mutating: $0) }
         }.filter { Self.isTrackpad($0, functions) }
         guard !found.isEmpty else { return false }
-        Self.handler.withLock { $0 = onFrame }
+        Self.relay.set(onFrame)
         for device in found {
             functions.register(device, Self.callback)
             _ = functions.start(device, 0)
@@ -81,7 +78,7 @@ final class TrackpadTouchReader {
     func stop() {
         // Nothing running also means the framework need not be loaded at all.
         guard isRunning else { return }
-        Self.handler.withLock { $0 = nil }
+        Self.relay.set(nil)
         if let functions {
             for device in devices {
                 functions.unregister(device, Self.callback)
