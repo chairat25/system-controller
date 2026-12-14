@@ -115,7 +115,7 @@ scripts/build-app.sh --universal --dmg   # แบบ release: Apple Silicon + In
 ### Dev
 ดูแล Claude Code session ทุกตัวบนเครื่อง ใช้ได้กับ iTerm2, Terminal และ tmux
 
-- **Auto /compact when idle** ส่ง `/compact` ให้ session ที่ตอบเสร็จแล้วปล่อยว่างตามเวลาที่ตั้ง (Idle time) เฉพาะ session ที่แอปเห็นว่ามีงานหลังเปิดแอป ถ้าเครื่องมี Stop hook แบบเก่าที่ทำเรื่องนี้อยู่แล้ว แอปจะปล่อยให้ hook ทำ
+- **Auto /compact when idle** ส่ง `/compact` ให้ session ที่ตอบเสร็จแล้วปล่อยว่างตามเวลาที่ตั้ง (Idle time) เฉพาะ session ที่แอปเห็นว่ามีงานหลังเปิดแอป ข้อความที่พิมพ์ค้างและยังไม่ส่งจะถูกเก็บด้วย `Ctrl+S` (stash prompt ของ Claude Code) ก่อน `/compact` แล้วกลับมาในช่องพิมพ์เอง ถ้ามี draft ที่ stash ไว้อยู่แล้วจะข้ามรอบนั้น (iTerm2 และ tmux; Terminal app ยังพิมพ์ตรงๆ) ถ้าเครื่องมี Stop hook แบบเก่าที่ทำเรื่องนี้อยู่แล้ว แอปจะปล่อยให้ hook ทำ
 - **5-HOUR LIMIT** อ่าน % ที่ใช้ไปของ 5-hour window จาก Anthropic ทุกนาที (ใช้ login ของ Claude Code บนเครื่อง อ่านอย่างเดียว ไม่ refresh token) เมื่อเหลือไม่เกินค่าที่ตั้ง (ค่าเริ่มต้น 5%) session ที่กำลังทำงานจะถูกขอให้เขียน handoff note ลง `handoffs/<session-id>.md` ในโฟลเดอร์ของ Claude Code แล้วได้ `/compact` เมื่อหยุดทำงาน (หรือหลังรอ 10 นาที) session ที่ idle ไม่ถูกแตะ
 - **TERMINALS** สถานะสิทธิ์ Automation ของแต่ละ terminal, tmux และปุ่มเปิด Automation Settings ถ้าถูกบล็อก
 

@@ -11,6 +11,7 @@
 - ค่าเริ่มต้นของเสียงสำหรับเครื่องที่ติดตั้งใหม่ (และปุ่ม reset): Master volume 0% (เดิม 70%), *One sound per moment* เปิด. Listening และทุก trigger ปิดเหมือนเดิม. เครื่องที่มีการตั้งค่าอยู่แล้วไม่เปลี่ยน
 
 ### Fixed
+- Auto /compact ตอน idle ไม่พิมพ์ต่อท้ายข้อความที่ค้างอยู่ในช่องพิมพ์แล้ว: เก็บด้วย `Ctrl+S` ก่อน แล้ว Claude Code คืนข้อความให้หลัง compact (iTerm2, tmux)
 - ข้อความขอสิทธิ์ Accessibility บอกให้เปิด "System Controller" ตามชื่อที่อยู่ในรายการของ System Settings (เดิมเป็นชื่อเก่า "Sound Control")
 
 ### งานค้าง

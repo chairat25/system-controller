@@ -6,6 +6,7 @@ public enum TerminalScreen {
     public static let unitSeparator: Character = "\u{1F}"
     public static let recordSeparator: Character = "\u{1E}"
     private static let ruleLength = 10
+    private static let stashNotice = "draft stashed"
 
     /// The captures of several terminals printed as `tty ␞ text ␟ tty ␞ text ␟`, keyed by tty.
     public static func parseCaptures(_ output: String) -> [String: String] {
@@ -27,6 +28,11 @@ public enum TerminalScreen {
         let visible = conversation.map { $0.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression) }
             .filter { !$0.isEmpty }
         return Array(visible.suffix(limit))
+    }
+
+    /// True when Claude Code says a prompt is already stashed (Ctrl+S). The notice sits on a line of its own.
+    public static func hasStashedPrompt(_ screen: String) -> Bool {
+        screen.split(separator: "\n").contains { $0.trimmingCharacters(in: .whitespaces) == stashNotice }
     }
 
     private static func isRule(_ line: String) -> Bool {

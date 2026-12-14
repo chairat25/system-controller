@@ -476,3 +476,21 @@ struct LimitGuardTests {
         #expect(!LimitGuard.handoffPrompt(path: path).contains("\n"))
     }
 }
+
+struct StashedPromptTests {
+    private let rule = String(repeating: "─", count: 40)
+
+    @Test func findsTheStashNoticeAboveThePrompt() {
+        let screen = "⏺ ok\n                              draft stashed \n\(rule)\n❯ \n\(rule)"
+        #expect(TerminalScreen.hasStashedPrompt(screen))
+    }
+
+    @Test func ignoresTheWordsWhenTheyShareALineWithOtherText() {
+        let screen = "⏺ the footer says draft stashed\n  draft stashed, then restored\n\(rule)\n❯ draft stashed\n\(rule)"
+        #expect(!TerminalScreen.hasStashedPrompt(screen))
+    }
+
+    @Test func readsAScreenWithoutTheNoticeAsNoStash() {
+        #expect(!TerminalScreen.hasStashedPrompt("⏺ ok\n\(rule)\n❯ half typed\n\(rule)"))
+    }
+}

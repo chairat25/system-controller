@@ -192,9 +192,12 @@ final class ClaudeSessionMonitor {
         idleCompactor = next
         for session in due {
             Task { [weak self] in
-                let isSent = await TerminalDelivery.send("/compact", toProcess: session.pid)
-                self?.idleNote = isSent ? "Sent /compact to \(session.displayName) after it sat idle"
-                    : "Could not reach the terminal of \(session.displayName)"
+                let result = await TerminalDelivery.sendKeepingDraft("/compact", toProcess: session.pid)
+                self?.idleNote = switch result {
+                case .sent: "Sent /compact to \(session.displayName) after it sat idle"
+                case .draftAlreadyStashed: "Left \(session.displayName) alone: a prompt is already stashed there"
+                case .unreachable: "Could not reach the terminal of \(session.displayName)"
+                }
             }
         }
     }
