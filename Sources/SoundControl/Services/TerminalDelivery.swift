@@ -1,4 +1,5 @@
 import AppKit
+import SoundControlCore
 
 /// Types a line into the terminal that runs a given Claude Code process.
 /// The process is matched by its tty, so the text always lands in the right tab.
@@ -8,16 +9,30 @@ enum TerminalDelivery {
     static let terminalBundleID = "com.apple.Terminal"
     private static let tmuxFallbacks = ["/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/opt/local/bin/tmux", "/usr/bin/tmux"]
 
+    /// Ctrl+S, Claude Code's "stash prompt": an unsent draft is set aside and comes back after the next submit.
+    private static let stashKeyCode = 19
+    private static let keySettleSeconds = 0.3
+    private static let stashFlag = "stash"
+
+    enum DraftSafeResult {
+        case sent, draftAlreadyStashed, unreachable
+    }
+
     private static let itermScript = """
     on run argv
         set targetTTY to item 1 of argv
         set lineText to item 2 of argv
+        set stashFirst to (count of argv) > 2
         with timeout of 20 seconds
             tell application id "\(itermBundleID)"
                 repeat with w in windows
                     repeat with t in tabs of w
                         repeat with s in sessions of t
                             if tty of s is targetTTY then
+                                if stashFirst then
+                                    tell s to write text (character id \(stashKeyCode)) newline no
+                                    delay \(keySettleSeconds)
+                                end if
                                 tell s to write text lineText
                                 return "sent"
                             end if
@@ -66,10 +81,25 @@ enum TerminalDelivery {
         await Task.detached(priority: .utility) { sendBlocking(text, toProcess: pid) }.value
     }
 
-    private static func sendBlocking(_ text: String, toProcess pid: Int32) -> Bool {
+    /// Like `send`, but whatever the owner typed and has not sent is stashed first, so the line does not land in it.
+    /// Nothing is typed when a prompt is already stashed: a second Ctrl+S would pull it back or overwrite it.
+    /// The Terminal app cannot type a key without a return, so there the line is sent as it is.
+    static func sendKeepingDraft(_ text: String, toProcess pid: Int32) async -> DraftSafeResult {
+        // An unread screen may hide a stash, so nothing is typed without one.
+        guard let screen = await TerminalScreenReader.capture(processes: [pid])[pid], !screen.isEmpty
+        else { return .unreachable }
+        if TerminalScreen.hasStashedPrompt(screen) { return .draftAlreadyStashed }
+        let isSent = await Task.detached(priority: .utility) {
+            sendBlocking(text, toProcess: pid, stashingDraft: true)
+        }.value
+        return isSent ? .sent : .unreachable
+    }
+
+    private static func sendBlocking(_ text: String, toProcess pid: Int32, stashingDraft: Bool = false) -> Bool {
         guard let tty = tty(ofProcess: pid) else { return false }
-        return sendToTmux(text, tty: tty)
-            || sendByScript(itermScript, app: itermBundleID, text: text, tty: tty)
+        return sendToTmux(text, tty: tty, stashingDraft: stashingDraft)
+            || sendByScript(itermScript, app: itermBundleID, text: text, tty: tty,
+                            flags: stashingDraft ? [stashFlag] : [])
             || sendByScript(terminalScript, app: terminalBundleID, text: text, tty: tty)
     }
 
@@ -80,9 +110,10 @@ enum TerminalDelivery {
         return name.hasPrefix("/dev/") ? name : "/dev/\(name)"
     }
 
-    private static func sendByScript(_ script: String, app bundleID: String, text: String, tty: String) -> Bool {
+    private static func sendByScript(_ script: String, app bundleID: String, text: String, tty: String,
+                                     flags: [String] = []) -> Bool {
         guard AutomationAccess.isRunning(bundleID), AutomationAccess.isGranted(bundleID) else { return false }
-        return run("/usr/bin/osascript", ["-e", script, tty, text])?
+        return run("/usr/bin/osascript", ["-e", script, tty, text] + flags)?
             .trimmingCharacters(in: .whitespacesAndNewlines) == "sent"
     }
 
@@ -98,8 +129,12 @@ enum TerminalDelivery {
         return (tmux, pane)
     }
 
-    private static func sendToTmux(_ text: String, tty: String) -> Bool {
+    private static func sendToTmux(_ text: String, tty: String, stashingDraft: Bool) -> Bool {
         guard let (tmux, pane) = tmuxPane(forTTY: tty) else { return false }
+        if stashingDraft {
+            guard run(tmux, ["send-keys", "-t", pane, "C-s"]) != nil else { return false }
+            Thread.sleep(forTimeInterval: keySettleSeconds)
+        }
         return run(tmux, ["send-keys", "-t", pane, "-l", text]) != nil
             && run(tmux, ["send-keys", "-t", pane, "Enter"]) != nil
     }
