@@ -4,7 +4,17 @@
 
 ## [Unreleased]
 
+### งานค้าง
+- Performance: RAM ที่ค้างหลังปิดหน้าต่าง (~35 MB) เป็น fragmentation ของ malloc; ยังไม่ได้ทดสอบโหมดประหยัดบนเครื่องสเปกต่ำจริง
+- ทดสอบ pair กับ PC Windows จริง (ทั้งสองทิศการ dial) และ Mac 2 เครื่องที่อัปเดตเป็น build นี้ทั้งคู่
+- เปิด popup จริงจาก menu bar ยืนยันขอบอีกรอบ (ทดสอบด้วยตัว copy ของ view ใน panel แล้ว)
+- ท่าไต่ยังใช้ท่าเดิน (ยังไม่หมุนตัวแนวตั้ง); Windows ยังไม่ไต่หน้าต่าง
+- click ไอคอนใน menu bar ด้วยเมาส์จริง (ทดสอบแล้วแค่ ^P/Esc)
+
+## [1.8.0] - 2026-12-14
+
 ### Added
+- **Popup animation**: popup บน menu bar ค่อย ๆ ปรากฏพร้อมเลื่อนลงจาก menu bar และจางหายตอนปิด. เปิด *Reduce Motion* ไว้จะ fade อย่างเดียว (`PopupMotion`)
 - **แตะเพื่อล็อก** (Screen Saver → settings → Tap to Lock, ปิดเป็นค่าเริ่มต้น): แตะ trackpad ด้วย 3 นิ้ว ติดกันที่จุดเดิมครบจำนวนที่ตั้ง (2–8, ค่าเริ่มต้น 2) หน้าจอแตกแบบกระจก (จุดกระแทกแตกละเอียด, รอยรัศมีเรียว, ใยแมงมุม, เศษเอียง, แฟลชและสั่นตอนกระแทก) ลามจากตำแหน่ง pointer. แตะ 1 นิ้วต่ออีก 5 ครั้ง: รูเปิดเห็น background ของ Screen Saver, เศษกระจกร่วง, รอยแตกเพิ่ม จนหมดจอ แล้วเข้า Screen Saver lock โดยนาฬิกา/widget fade เข้า (ปลดด้วย Touch ID / รหัสผ่าน). หยุดเกิน 3 วินาทีรอยสมานหายโดยไม่ล็อก. อ่าน touch ผ่าน private framework `MultitouchSupport` ที่โหลดตอน runtime และทำงานเฉพาะตอนเปิด feature. `TapRecognizer`, `TapSequence`, `BreakStages`, `CrackPattern`, `GlassHole` อยู่ใน Core พร้อม test. `TouchFrameRelay` เก็บ handler ใน struct เพื่อไม่ให้ call ลึกขึ้นทุก frame จน stack ของ trackpad thread ล้นและแอป crash. Trackpad ที่ต่อเพิ่มระหว่างเปิดแอปจะถูกอ่านหลังปิด/เปิด feature หรือหลังเครื่องตื่น (ลองใหม่ที่ 0, 5, 15 วินาที)
 
 ### Changed
@@ -13,13 +23,6 @@
 ### Fixed
 - Auto /compact ตอน idle ไม่พิมพ์ต่อท้ายข้อความที่ค้างอยู่ในช่องพิมพ์แล้ว: เก็บด้วย `Ctrl+S` ก่อน แล้ว Claude Code คืนข้อความให้หลัง compact (iTerm2, tmux)
 - ข้อความขอสิทธิ์ Accessibility บอกให้เปิด "System Controller" ตามชื่อที่อยู่ในรายการของ System Settings (เดิมเป็นชื่อเก่า "Sound Control")
-
-### งานค้าง
-- Performance: RAM ที่ค้างหลังปิดหน้าต่าง (~35 MB) เป็น fragmentation ของ malloc; ยังไม่ได้ทดสอบโหมดประหยัดบนเครื่องสเปกต่ำจริง
-- ทดสอบ pair กับ PC Windows จริง (ทั้งสองทิศการ dial) และ Mac 2 เครื่องที่อัปเดตเป็น build นี้ทั้งคู่
-- เปิด popup จริงจาก menu bar ยืนยันขอบอีกรอบ (ทดสอบด้วยตัว copy ของ view ใน panel แล้ว)
-- ท่าไต่ยังใช้ท่าเดิน (ยังไม่หมุนตัวแนวตั้ง); Windows ยังไม่ไต่หน้าต่าง
-- click ไอคอนใน menu bar ด้วยเมาส์จริง (ทดสอบแล้วแค่ ^P/Esc)
 
 ## [1.7.0] - 2026-11-26
 

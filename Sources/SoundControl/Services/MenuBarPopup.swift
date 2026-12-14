@@ -1,4 +1,5 @@
 import AppKit
+import SoundControlCore
 import SwiftUI
 
 /// The menu-bar icon and the popup under it, built with AppKit instead of SwiftUI's `MenuBarExtra`.
@@ -7,6 +8,7 @@ import SwiftUI
 /// (the system draws menu-bar items in its own process), so the popup shortcut could not open it. Here the icon's
 /// click and the shortcut both call `toggle()`. The popup is a non-activating panel: it takes the keyboard without
 /// pulling the app in front first; the app is then brought forward so keys like Escape reach it.
+/// It fades in sliding down from the menu bar and fades out in place (`PopupMotion`).
 @MainActor
 final class MenuBarPopup: NSObject, NSWindowDelegate {
     static let shared = MenuBarPopup()
@@ -29,8 +31,12 @@ final class MenuBarPopup: NSObject, NSWindowDelegate {
     private var sizeObservation: NSKeyValueObservation?
     private var closedAt = Date.distantPast
     private var openedAt = Date.distantPast
+    /// True while the popup fades out: still on screen, but already closed as far as toggling goes.
+    private var isClosing = false
+    /// Bumped by every open and close, so a fade-out that finishes after the popup was opened again leaves it up.
+    private var motionGeneration = 0
 
-    var isOpen: Bool { panel?.isVisible ?? false }
+    var isOpen: Bool { (panel?.isVisible ?? false) && !isClosing }
 
     func install(model: AppModel) {
         guard statusItem == nil else { return }
@@ -58,10 +64,27 @@ final class MenuBarPopup: NSObject, NSWindowDelegate {
     }
 
     func close() {
-        guard let panel, panel.isVisible else { return }
-        panel.orderOut(nil)
+        guard let panel, isOpen else { return }
+        isClosing = true
+        motionGeneration += 1
+        let generation = motionGeneration
         closedAt = Date()
         statusItem?.button?.highlight(false)
+        panel.ignoresMouseEvents = true
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = PopupMotion.closeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated { self?.finishClosing(generation: generation) }
+        })
+    }
+
+    private func finishClosing(generation: Int) {
+        guard generation == motionGeneration, let panel else { return }
+        panel.orderOut(nil)
+        panel.alphaValue = 1
+        isClosing = false
     }
 
     @objc private func iconClicked() {
@@ -71,12 +94,26 @@ final class MenuBarPopup: NSObject, NSWindowDelegate {
 
     private func open() {
         guard let panel else { return }
-        layout()
+        motionGeneration += 1
+        isClosing = false
+        panel.ignoresMouseEvents = false
+        let target = targetFrame()
+        let motion = PopupMotion.opening(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        if let target {
+            panel.alphaValue = motion.startAlpha
+            panel.setFrame(target.offsetBy(dx: 0, dy: motion.startOffsetY), display: false)
+        }
         // Keys (Escape, typing a shortcut, Cmd-Q) reach only the active app, so the app comes forward with the popup.
         openedAt = Date()
         activate()
         panel.makeKeyAndOrderFront(nil)
         statusItem?.button?.highlight(true)
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = motion.duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            if let target { panel.animator().setFrame(target, display: true) }
+            panel.animator().alphaValue = 1
+        }
     }
 
     /// The plain `activate()` is a request the front app may refuse when the shortcut is pressed in it; asking on
@@ -124,17 +161,24 @@ final class MenuBarPopup: NSObject, NSWindowDelegate {
 
     /// Sizes the panel to the page and hangs it under the icon, kept on the icon's screen.
     private func layout() {
-        guard let panel, let host else { return }
+        guard let panel, let frame = targetFrame() else { return }
+        panel.setFrame(frame, display: true)
+    }
+
+    /// Where the panel belongs: the page's size, hung under the icon on the icon's screen. Nil before the page has
+    /// a size.
+    private func targetFrame() -> NSRect? {
+        guard let host else { return nil }
         let size = host.preferredContentSize
-        guard size.width > 0, size.height > 0 else { return }
+        guard size.width > 0, size.height > 0 else { return nil }
         let anchor = iconFrame()
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: anchor.midX, y: anchor.midY)) })
-                ?? NSScreen.main else { return }
+                ?? NSScreen.main else { return nil }
         let visible = screen.visibleFrame
         let x = min(max(anchor.midX - size.width / 2, visible.minX + Self.screenMargin),
                     visible.maxX - size.width - Self.screenMargin)
         let top = visible.maxY - Self.gap
-        panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        return NSRect(x: x, y: top - size.height, width: size.width, height: size.height)
     }
 
     /// The icon on the screen where the pointer is (each display shows its own copy of the menu bar), or the
@@ -158,7 +202,7 @@ final class MenuBarPopup: NSObject, NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         // Opening from a shortcut pressed in another app, that app can take the focus back a moment later while the
         // activation settles. That is not the owner clicking away, so the popup takes the key again.
-        if Date().timeIntervalSince(openedAt) < Self.settleTime, let panel, panel.isVisible {
+        if Date().timeIntervalSince(openedAt) < Self.settleTime, isOpen, let panel {
             activate()
             panel.makeKey()
             return
