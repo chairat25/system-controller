@@ -10,6 +10,8 @@
 - เปิด popup จริงจาก menu bar ยืนยันขอบอีกรอบ (ทดสอบด้วยตัว copy ของ view ใน panel แล้ว)
 - ท่าไต่ยังใช้ท่าเดิน (ยังไม่หมุนตัวแนวตั้ง); Windows ยังไม่ไต่หน้าต่าง
 - click ไอคอนใน menu bar ด้วยเมาส์จริง (ทดสอบแล้วแค่ ^P/Esc)
+- 1.8.0: ยังไม่ได้ดู popup animation ด้วยตา (เปิด/ปิดจริง, Reduce Motion) และยังไม่ได้ลองแตะเพื่อล็อกกับเครื่องจริงหลัง build ใหม่ (build ใหม่ signature ใหม่ ต้องเปิดสิทธิ์ Accessibility ใหม่)
+- 1.8.0: build universal ยังไม่ได้ทดสอบบน Intel; RAM idle ~42 MB (พีค ~49 MB) ยังเกินเป้า ~32 MB ใน `CLAUDE.md` (build 9 ธ.ค. อยู่ที่ ~44 MB)
 
 ## [1.8.0] - 2026-12-14
 
@@ -21,7 +23,9 @@
 - ค่าเริ่มต้นของเสียงสำหรับเครื่องที่ติดตั้งใหม่ (และปุ่ม reset): Master volume 0% (เดิม 70%), *One sound per moment* เปิด. Listening และทุก trigger ปิดเหมือนเดิม. เครื่องที่มีการตั้งค่าอยู่แล้วไม่เปลี่ยน
 
 ### Fixed
-- Auto /compact ตอน idle ไม่พิมพ์ต่อท้ายข้อความที่ค้างอยู่ในช่องพิมพ์แล้ว: เก็บด้วย `Ctrl+S` ก่อน แล้ว Claude Code คืนข้อความให้หลัง compact (iTerm2, tmux)
+- Auto /compact ตอน idle ไม่พิมพ์ต่อท้ายข้อความที่ค้างอยู่ในช่องพิมพ์แล้ว: เก็บด้วย `Ctrl+S` (`chat:stash`) ก่อน แล้ว Claude Code คืนข้อความให้หลัง compact (iTerm2, tmux). ถ้ามีข้อความถูก stash ค้างอยู่แล้ว (`Ctrl+S` ซ้ำจะดึงกลับ) แอปไม่ส่งและบันทึกว่า "Left … alone" (`TerminalDelivery.sendKeepingDraft`, `TerminalScreen.hasStashedPrompt`)
+  - ทดสอบ: `swift test` ครบ รวม `StashedPromptTests`; เรียก `sendKeepingDraft` จริงกับ Claude ใน tmux แยก 3 กรณี: มี draft → `/compact` รัน แล้วข้อความกลับมา, มี stash อยู่แล้ว → ไม่ส่ง, ไม่มี terminal → `unreachable`. **ยังไม่ได้ทดสอบสดบน iTerm2**
+  - hook `idle-compact-*.sh` ใน `~/.claude/scripts/hooks` (ไม่อยู่ใน repo นี้) ได้ logic เดียวกัน และลดจำนวน process ที่ spawn: Stop hook ~1.0 → ~0.66 วินาที, prompt hook ~0.45 → ~0.33 วินาที (วัดบนเครื่องที่ Sophos กิน CPU จึงมี noise) พฤติกรรมเทียบ config 14 แบบแล้วเหมือนเดิม
 - ข้อความขอสิทธิ์ Accessibility บอกให้เปิด "System Controller" ตามชื่อที่อยู่ในรายการของ System Settings (เดิมเป็นชื่อเก่า "Sound Control")
 
 ## [1.7.0] - 2026-11-26
