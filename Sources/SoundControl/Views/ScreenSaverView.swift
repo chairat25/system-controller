@@ -31,7 +31,7 @@ struct ScreenSaverView<Unlock: View, Corner: View>: View {
     @State private var activeResize: (item: ScreenSaverItem, scale: Double)?
     @State private var hoveredItem: ScreenSaverItem?
 
-    private var screen: Double { dimmer.brightness }
+    private var screen: Double { dimmer.light.brightness }
 
     /// Everything over the background waits unseen for one moment when it is to fade in.
     private var foreground: Double { entrance == nil || hasArrived ? 1 : 0 }
@@ -72,7 +72,7 @@ struct ScreenSaverView<Unlock: View, Corner: View>: View {
                 .zIndex(1000)
         }
         .foregroundStyle(.white)
-        .animation(.linear(duration: 0.5), value: screen)
+        .animation(dimmer.light.change.animation, value: screen)
         .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
         .onAppear {
@@ -304,6 +304,15 @@ private struct ActiveWidgetDrag {
     let item: ScreenSaverItem
     let startCenter: CGPoint
     let translation: CGSize
+}
+
+private extension ScreenLight.Change {
+    var animation: Animation {
+        switch self {
+        case .step: .linear(duration: duration)
+        case .wake: .easeInOut(duration: duration)
+        }
+    }
 }
 
 private enum Layout {

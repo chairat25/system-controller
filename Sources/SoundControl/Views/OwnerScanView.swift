@@ -23,13 +23,17 @@ final class OwnerScanController {
     @ObservationIgnored private var isSensorReady = false
     @ObservationIgnored private let onUnlock: @MainActor () -> Void
     @ObservationIgnored private let onPasswordPrompt: @MainActor () -> Void
+    /// Called when the sensor has read a finger, matching or not.
+    @ObservationIgnored private let onFinger: @MainActor () -> Void
 
     init(activeScreenIndex: Int = 0,
          onUnlock: @escaping @MainActor () -> Void,
-         onPasswordPrompt: @escaping @MainActor () -> Void) {
+         onPasswordPrompt: @escaping @MainActor () -> Void,
+         onFinger: @escaping @MainActor () -> Void) {
         self.activeScreenIndex = activeScreenIndex
         self.onUnlock = onUnlock
         self.onPasswordPrompt = onPasswordPrompt
+        self.onFinger = onFinger
     }
 
     func sensorDidMoveToWindow(forScreen index: Int) {
@@ -99,6 +103,7 @@ final class OwnerScanController {
         switch outcome {
         case .unlocked:
             isMatched = true
+            onFinger()
             try? await Task.sleep(for: .seconds(Timing.matchFill))
             guard !Task.isCancelled else { return }
             isWelcomed = true
@@ -106,6 +111,10 @@ final class OwnerScanController {
             guard !Task.isCancelled else { return }
             onUnlock()
         case .cancelled:
+            rearm(after: Timing.retryDelay)
+        case .rejected(let message):
+            onFinger()
+            failure = message
             rearm(after: Timing.retryDelay)
         case .failed(let message):
             failure = message

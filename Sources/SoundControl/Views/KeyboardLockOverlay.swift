@@ -65,7 +65,8 @@ final class KeyboardLockOverlay {
         self.scanController = OwnerScanController(
             activeScreenIndex: initialScreen,
             onUnlock: onUnlock,
-            onPasswordPrompt: onPasswordPrompt
+            onPasswordPrompt: onPasswordPrompt,
+            onFinger: { [weak dimmer] in dimmer?.wake() }
         )
         self.shieldSpace = SkyLightShieldSpace()
         buildPanels(for: screens)
@@ -144,6 +145,8 @@ final class KeyboardLockOverlay {
                                      backing: .buffered, defer: false)
             panel.level = Self.shieldLevel
             panel.hidesOnDeactivate = false
+            // Lets the dimmer wake on the first mouse move.
+            panel.acceptsMouseMovedEvents = true
             panel.worksWhenModal = true
             // Both lock screens paint solid black edge to edge, so an opaque panel skips alpha compositing.
             panel.isOpaque = true

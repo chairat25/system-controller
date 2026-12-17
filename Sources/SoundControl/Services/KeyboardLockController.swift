@@ -82,7 +82,7 @@ final class KeyboardLockController {
             unlockKeyboard()
         case .cancelled:
             overlay?.setPasswordPromptActive(false)
-        case .failed(let message):
+        case .rejected(let message), .failed(let message):
             overlay?.setPasswordPromptActive(false)
             problem = message
         }

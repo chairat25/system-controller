@@ -6,6 +6,9 @@ enum OwnerAuth {
     enum Outcome: Equatable {
         case unlocked
         case cancelled
+        /// A finger was read and did not match.
+        case rejected(String)
+        /// The check could not run, such as a Touch ID lockout.
         case failed(String)
     }
 
@@ -37,6 +40,8 @@ enum OwnerAuth {
             return .unlocked
         } catch let error as LAError where [.userCancel, .systemCancel, .appCancel].contains(error.code) {
             return .cancelled
+        } catch let error as LAError where error.code == .authenticationFailed {
+            return .rejected(error.localizedDescription)
         } catch {
             return .failed(error.localizedDescription)
         }
